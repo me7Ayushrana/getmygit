@@ -1,3 +1,5 @@
+import { detectLanguage, FIXER_LANGUAGES } from '../codeFixer';
+
 export interface DiffHunk {
   header: string;
   oldStart: number;
@@ -43,10 +45,13 @@ export function parseUnifiedDiff(rawInput: string): ParsedDiffFile[] {
   if (!hasDiffHeaders) {
     // Treat plain pasted code as a synthetic added file so the whole pipeline handles it uniformly
     const rawLines = normalized.split('\n');
+    const detected = detectLanguage(normalized);
+    const ext = FIXER_LANGUAGES.find((l) => l.value === detected)?.ext ?? 'ts';
+    const syntheticPath = `snippet.${ext}`;
     return [
       {
-        path: 'snippet.ts',
-        oldPath: 'snippet.ts',
+        path: syntheticPath,
+        oldPath: syntheticPath,
         status: 'added',
         hunks: [
           {

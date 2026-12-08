@@ -8,6 +8,11 @@ import {
   stripCommentsByLanguage,
   type FixerLanguage,
 } from '@/lib/codeFixer';
+import {
+  DEFAULT_GEMINI_MODEL,
+  GEMINI_FALLBACK_MODELS,
+  isModelNotFoundError,
+} from '@/lib/review/providers/gemini';
 import { checkRateLimit } from '@/lib/review/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -109,7 +114,9 @@ export async function POST(req: NextRequest) {
     language === 'auto' ? detectLanguage(code) : language;
 
   try {
-    const model = (process.env.GEMINI_MODEL ?? 'gemini-2.5-flash').trim() || 'gemini-2.5-flash';
+    const preferredModel =
+      (process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL).trim() || DEFAULT_GEMINI_MODEL;
+    const candidateModels = Array.from(new Set([preferredModel, ...GEMINI_FALLBACK_MODELS]));
     const ai = new GoogleGenAI({ apiKey });
     const jsonSchema = z.toJSONSchema(AiFixOutputSchema) as Record<string, unknown>;
     delete jsonSchema.$schema;
@@ -137,16 +144,37 @@ export async function POST(req: NextRequest) {
       '<<<SOURCE_CODE_END>>>',
     ].join('\n');
 
-    const response = await ai.models.generateContent({
-      model,
-      contents: prompt,
-      config: {
-        systemInstruction,
-        responseMimeType: 'application/json',
-        responseJsonSchema: jsonSchema,
-        temperature: 0.1,
-      },
-    });
+    let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
+    let usedModel = preferredModel;
+    let lastError: unknown;
+
+    for (let i = 0; i < candidateModels.length; i++) {
+      const candidate = candidateModels[i];
+      try {
+        response = await ai.models.generateContent({
+          model: candidate,
+          contents: prompt,
+          config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
+            responseJsonSchema: jsonSchema,
+            temperature: 0.1,
+          },
+        });
+        usedModel = candidate;
+        break;
+      } catch (err) {
+        lastError = err;
+        if (i < candidateModels.length - 1 && isModelNotFoundError(err)) {
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    if (!response) {
+      throw lastError instanceof Error ? lastError : new Error('Gemini AI refactoring failed.');
+    }
 
     const rawText = (response.text ?? '').trim();
     const cleanedJson = rawText.replace(/^```(?:json)?\s*\n?([\s\S]*?)\n?```$/i, '$1').trim();
@@ -168,7 +196,7 @@ export async function POST(req: NextRequest) {
       fixedCode: finalCode,
       detectedLanguage: targetLang,
       usedAi: true,
-      model,
+      model: usedModel,
       stats: {
         originalLines,
         fixedLines,
