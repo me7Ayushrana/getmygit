@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
@@ -42,47 +43,48 @@ export function Logo({
 
     const currentSize = sizes[size];
 
-    const content = (
-        <div className={`flex items-center gap-3 ${className}`}>
-            <div
-                className={`relative ${currentSize.icon} flex items-center justify-center rounded-full overflow-hidden shrink-0 p-[2px] bg-gradient-to-br from-emerald-500 via-blue-500 to-violet-500 shadow-sm group-hover:scale-105 transition-transform duration-200`}
-            >
-                <img
-                    src="/logo-avatar.jpg"
-                    alt="getmygit logo"
-                    className="w-full h-full object-cover rounded-full bg-white dark:bg-[#030014]"
-                />
-            </div>
-
-            {showText && (
-                <span
-                    className={`font-display font-bold tracking-[0.1em] transition-all duration-300 ${currentSize.text} text-transparent bg-clip-text bg-gradient-to-r from-gray-900 via-gray-700 to-gray-900 dark:from-zinc-100 dark:via-zinc-300 dark:to-zinc-100`}
-                >
-                    getmygit
-                </span>
-            )}
+    const avatarBadge = (
+        <div
+            className={`relative ${currentSize.icon} flex items-center justify-center rounded-full overflow-hidden shrink-0 p-[2px] bg-gradient-to-br from-emerald-500 via-blue-500 to-violet-500 shadow-sm hover:scale-105 transition-transform duration-200`}
+        >
+            <img
+                src="/logo-avatar.jpg"
+                alt="getmygit logo"
+                className="w-full h-full object-cover rounded-full bg-white dark:bg-[#030014]"
+            />
         </div>
     );
 
     return (
         <>
-            {expandable ? (
-                <button
-                    type="button"
-                    onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        setPreviewOpen(true);
-                    }}
-                    aria-label="Preview website logo"
-                    title="Click to enlarge logo"
-                    className="group inline-flex items-center text-left cursor-pointer focus:outline-none"
-                >
-                    {content}
-                </button>
-            ) : (
-                content
-            )}
+            <div className={`flex items-center gap-3 ${className}`}>
+                {expandable ? (
+                    <button
+                        type="button"
+                        onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setPreviewOpen(true);
+                        }}
+                        aria-label="Preview website logo"
+                        title="Click to enlarge logo"
+                        className="inline-flex items-center justify-center rounded-full cursor-pointer focus:outline-none"
+                    >
+                        {avatarBadge}
+                    </button>
+                ) : (
+                    avatarBadge
+                )}
+
+                {showText && (
+                    <Link
+                        href="/"
+                        className={`font-display font-bold tracking-[0.1em] transition-all duration-300 ${currentSize.text} text-transparent bg-clip-text bg-gradient-to-r from-gray-900 via-gray-700 to-gray-900 dark:from-zinc-100 dark:via-zinc-300 dark:to-zinc-100 hover:from-indigo-500 hover:to-cyan-500`}
+                    >
+                        getmygit
+                    </Link>
+                )}
+            </div>
 
             {mounted &&
                 expandable &&
