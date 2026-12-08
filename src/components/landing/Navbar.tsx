@@ -79,6 +79,16 @@ export function Navbar() {
                 <div ref={menuRef} className="relative flex items-center">
                     <div className="hidden lg:flex items-center gap-1 bg-black/[0.03] dark:bg-white/[0.03] rounded-xl border border-black/[0.05] dark:border-white/[0.05] px-1.5 py-1">
                         <Link
+                            href="/analyze-repo"
+                            className={primaryLinkClass(
+                                '/analyze-repo',
+                                'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 font-semibold',
+                                'text-cyan-600 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300'
+                            )}
+                        >
+                            Repo Analyser
+                        </Link>
+                        <Link
                             href="/review"
                             className={primaryLinkClass(
                                 '/review',
@@ -134,6 +144,12 @@ export function Navbar() {
                     {/* Compact Links + Arrow Button (< 1024px) */}
                     <div className="flex lg:hidden items-center gap-1.5">
                         <Link
+                            href="/analyze-repo"
+                            className="hidden sm:inline-flex px-2.5 py-1.5 text-[10px] font-display tracking-wider uppercase whitespace-nowrap rounded-lg bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20"
+                        >
+                            Repo
+                        </Link>
+                        <Link
                             href="/review"
                             className="hidden sm:inline-flex px-2.5 py-1.5 text-[10px] font-display tracking-wider uppercase whitespace-nowrap rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
                         >
@@ -173,6 +189,14 @@ export function Navbar() {
                                 <div className="px-2.5 py-1.5 text-[10px] font-mono font-bold uppercase tracking-widest text-gray-400 dark:text-zinc-500">
                                     Workspace
                                 </div>
+                                <Link
+                                    href="/analyze-repo"
+                                    onClick={() => setMenuOpen(false)}
+                                    className="flex sm:hidden items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-cyan-600 dark:text-cyan-400 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors"
+                                >
+                                    <GitPullRequest size={14} />
+                                    Repo Analyser
+                                </Link>
                                 <Link
                                     href="/review"
                                     onClick={() => setMenuOpen(false)}
