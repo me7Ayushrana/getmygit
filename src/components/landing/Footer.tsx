@@ -40,9 +40,9 @@ export function Footer() {
                 {/* Links Grid */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-12 md:gap-8 mb-24">
                     <div className="col-span-2 md:col-span-1">
-                        <Link href="/" className="inline-block mb-6 group">
+                        <div className="inline-block mb-6">
                             <Logo size="md" />
-                        </Link>
+                        </div>
                         <p className="text-gray-500 dark:text-gray-500 mb-8 max-w-sm font-mono text-sm leading-relaxed">
                             The visual layer for the world&apos;s code. Built for developers who value clarity over complexity.
                         </p>

@@ -24,6 +24,10 @@ export const metadata: Metadata = {
   title: 'getmygit - Visual Codebase Explorer',
   description: 'Visualize any GitHub repository instantly. Explore architecture, dependencies, and code structure in a cinematic visual experience.',
   keywords: ['github', 'repository', 'visualizer', 'architecture', 'code explorer', 'developer tools'],
+  icons: {
+    icon: '/logo-avatar.jpg',
+    apple: '/logo-avatar.jpg',
+  },
   openGraph: {
     title: 'getmygit - Visual Codebase Explorer',
     description: 'Visualize any GitHub repository instantly.',

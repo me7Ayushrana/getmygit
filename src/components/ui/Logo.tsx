@@ -1,54 +1,144 @@
 'use client';
 
-import React from 'react';
-import { motion } from 'framer-motion';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { X } from 'lucide-react';
 
 interface LogoProps {
     size?: 'sm' | 'md' | 'lg';
     className?: string;
     showText?: boolean;
+    expandable?: boolean;
 }
 
-export function Logo({ size = 'md', className = '', showText = true }: LogoProps) {
+export function Logo({
+    size = 'md',
+    className = '',
+    showText = true,
+    expandable = true,
+}: LogoProps) {
+    const [previewOpen, setPreviewOpen] = useState(false);
+    const [mounted, setMounted] = useState(false);
+
+    useEffect(() => {
+        setMounted(true);
+    }, []);
+
+    useEffect(() => {
+        if (!previewOpen) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') setPreviewOpen(false);
+        };
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, [previewOpen]);
+
     const sizes = {
-        sm: { icon: 'w-8 h-8', text: 'text-sm', ring: 'p-0.5' },
-        md: { icon: 'w-10 h-10', text: 'text-lg', ring: 'p-0.5' },
-        lg: { icon: 'w-16 h-16', text: 'text-3xl', ring: 'p-1' }
+        sm: { icon: 'w-8 h-8', text: 'text-sm' },
+        md: { icon: 'w-10 h-10', text: 'text-lg' },
+        lg: { icon: 'w-16 h-16', text: 'text-3xl' },
     };
 
     const currentSize = sizes[size];
 
-    return (
+    const content = (
         <div className={`flex items-center gap-3 ${className}`}>
-            {/* Iconic GG Circle */}
-            <div className={`relative ${currentSize.icon} flex items-center justify-center rounded-full overflow-hidden group`}>
-                {/* Outer Holographic Ring */}
-                <div className="absolute inset-0 rounded-full p-[1.5px] bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 animate-spin-slow opacity-80" />
-                <div className="absolute inset-[1.5px] rounded-full bg-white dark:bg-[#030014]" />
-                
-                {/* Inner Glow Ring */}
-                <div className="absolute inset-[3px] rounded-full p-[1px] bg-gradient-to-tr from-cyan-400 via-blue-500 to-purple-600 opacity-60" />
-                <div className="absolute inset-[4px] rounded-full bg-white dark:bg-[#030014]" />
-
-                {/* GG Letters */}
-                <span className="relative z-10 font-display font-black tracking-tighter text-transparent bg-clip-text bg-gradient-to-br from-gray-900 to-gray-500 dark:from-white dark:to-zinc-500 select-none" style={{ fontSize: size === 'lg' ? '1.5rem' : '0.8rem' }}>
-                    GG
-                </span>
-
-                {/* Subtle Glitch Overlay */}
-                <motion.div 
-                    className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 dark:via-white/5 to-transparent -skew-x-12 translate-x-[-200%]"
-                    animate={{ translateX: ['-200%', '200%'] }}
-                    transition={{ duration: 3, repeat: Infinity, ease: "linear", repeatDelay: 5 }}
+            <div
+                className={`relative ${currentSize.icon} flex items-center justify-center rounded-full overflow-hidden shrink-0 p-[2px] bg-gradient-to-br from-emerald-500 via-blue-500 to-violet-500 shadow-sm group-hover:scale-105 transition-transform duration-200`}
+            >
+                <img
+                    src="/logo-avatar.jpg"
+                    alt="getmygit logo"
+                    className="w-full h-full object-cover rounded-full bg-white dark:bg-[#030014]"
                 />
             </div>
 
-            {/* getmygit Text */}
             {showText && (
-                <span className={`font-display font-bold tracking-[0.1em] transition-all duration-500 ${currentSize.text} text-transparent bg-clip-text bg-gradient-to-r from-gray-900 via-gray-600 to-gray-900 dark:from-zinc-100 dark:via-zinc-400 dark:to-zinc-100 group-hover:from-indigo-400 group-hover:to-cyan-400`}>
+                <span
+                    className={`font-display font-bold tracking-[0.1em] transition-all duration-300 ${currentSize.text} text-transparent bg-clip-text bg-gradient-to-r from-gray-900 via-gray-700 to-gray-900 dark:from-zinc-100 dark:via-zinc-300 dark:to-zinc-100`}
+                >
                     getmygit
                 </span>
             )}
         </div>
+    );
+
+    return (
+        <>
+            {expandable ? (
+                <button
+                    type="button"
+                    onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setPreviewOpen(true);
+                    }}
+                    aria-label="Preview website logo"
+                    title="Click to enlarge logo"
+                    className="group inline-flex items-center text-left cursor-pointer focus:outline-none"
+                >
+                    {content}
+                </button>
+            ) : (
+                content
+            )}
+
+            {mounted &&
+                expandable &&
+                createPortal(
+                    <AnimatePresence>
+                        {previewOpen && (
+                            <motion.div
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                exit={{ opacity: 0 }}
+                                transition={{ duration: 0.16 }}
+                                onClick={() => setPreviewOpen(false)}
+                                className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-md flex items-center justify-center p-4"
+                            >
+                                <motion.div
+                                    role="dialog"
+                                    aria-modal="true"
+                                    aria-label="getmygit logo preview"
+                                    initial={{ opacity: 0, scale: 0.9 }}
+                                    animate={{ opacity: 1, scale: 1 }}
+                                    exit={{ opacity: 0, scale: 0.92 }}
+                                    transition={{ duration: 0.18, ease: 'easeOut' }}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="relative max-w-sm w-full bg-white dark:bg-[#0c0c10] border border-black/10 dark:border-white/15 rounded-3xl p-5 shadow-2xl space-y-3"
+                                >
+                                    <div className="flex items-center justify-between">
+                                        <span className="font-display font-bold text-base tracking-wider text-gray-900 dark:text-white">
+                                            getmygit
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => setPreviewOpen(false)}
+                                            aria-label="Close logo preview"
+                                            className="p-1.5 rounded-xl bg-black/[0.05] dark:bg-white/10 text-gray-600 dark:text-zinc-300 hover:text-gray-900 dark:hover:text-white transition-colors cursor-pointer"
+                                        >
+                                            <X size={16} />
+                                        </button>
+                                    </div>
+
+                                    <div className="rounded-2xl overflow-hidden border border-black/10 dark:border-white/10 bg-gray-100 dark:bg-black">
+                                        <img
+                                            src="/logo-avatar.jpg"
+                                            alt="getmygit logo enlarged"
+                                            className="w-full h-auto max-h-[65vh] object-contain"
+                                        />
+                                    </div>
+
+                                    <p className="text-[11px] font-mono text-center text-gray-500 dark:text-zinc-400">
+                                        Click outside or press Esc to close
+                                    </p>
+                                </motion.div>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>,
+                    document.body
+                )}
+        </>
     );
 }

@@ -10,6 +10,7 @@ import {
     Sparkles,
     Workflow,
     GitPullRequest,
+    Home,
 } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useState, useEffect, useRef } from 'react';
@@ -70,10 +71,10 @@ export function Navbar() {
                     w-full max-w-6xl
                 `}
             >
-                {/* Logo */}
-                <Link href="/" className="group shrink-0">
+                {/* Logo (click opens enlarged preview on the existing page) */}
+                <div className="shrink-0">
                     <Logo size="md" />
-                </Link>
+                </div>
 
                 {/* Clean Core Navigation + Arrow Menu */}
                 <div ref={menuRef} className="relative flex items-center">
@@ -189,6 +190,14 @@ export function Navbar() {
                                 <div className="px-2.5 py-1.5 text-[10px] font-mono font-bold uppercase tracking-widest text-gray-400 dark:text-zinc-500">
                                     Workspace
                                 </div>
+                                <Link
+                                    href="/"
+                                    onClick={() => setMenuOpen(false)}
+                                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-gray-700 dark:text-zinc-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-colors"
+                                >
+                                    <Home size={14} className="text-zinc-500" />
+                                    Home
+                                </Link>
                                 <Link
                                     href="/analyze-repo"
                                     onClick={() => setMenuOpen(false)}
