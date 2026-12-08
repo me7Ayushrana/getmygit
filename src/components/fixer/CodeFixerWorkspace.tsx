@@ -132,6 +132,18 @@ export function CodeFixerWorkspace() {
     return () => window.removeEventListener(GEMINI_KEY_EVENT, syncKey);
   }, []);
 
+  useEffect(() => {
+    if (!result || result.usedAi || !sourceCode.trim()) return;
+    const updated = runLocalCodeFixer(sourceCode, {
+      language,
+      removeComments,
+      removeUnnecessaryData,
+      fixStructure,
+    });
+    setResult({ ...updated, usedAi: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [language, removeComments, removeUnnecessaryData, fixStructure]);
+
   const lineCount = useMemo(
     () => (sourceCode ? sourceCode.replace(/\r\n/g, '\n').split('\n').length : 0),
     [sourceCode]

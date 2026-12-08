@@ -71,13 +71,38 @@ def add(a, b):
       fixStructure: true,
     });
 
-    expect(res.detectedLanguage).toBe('javascript');
-    const explicitJson = runLocalCodeFixer(jsonc, {
-      language: 'json',
+    expect(res.detectedLanguage).toBe('json');
+    expect(res.fixedCode).toBe('{\n  "name": "getmygit",\n  "active": true\n}');
+  });
+
+  it('repairs partial unclosed JSON with blank lines when auto-detecting', () => {
+    const partialJson = `{
+
+
+
+  "name": "getmygit",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+  }`;
+
+    const res = runLocalCodeFixer(partialJson, {
+      language: 'auto',
       removeComments: true,
       removeUnnecessaryData: true,
       fixStructure: true,
     });
-    expect(explicitJson.fixedCode).toBe('{\n  "name": "getmygit",\n  "active": true\n}');
+
+    expect(res.detectedLanguage).toBe('json');
+    expect(res.fixedCode).toBe(`{
+  "name": "getmygit",
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build"
+  }
+}`);
+    expect(res.stats.structuralImprovements.some((s) => s.includes('Auto-closed'))).toBe(true);
   });
 });

@@ -56,20 +56,32 @@ export interface CodeFixResult {
   };
 }
 
-export function detectLanguage(code: string): Exclude<FixerLanguage, 'auto'> {
-  const trimmed = code.trim();
-  if (!trimmed) return 'typescript';
-
+function looksLikeJson(trimmed: string): boolean {
+  if (!trimmed) return false;
   if (
     (trimmed.startsWith('{') && trimmed.endsWith('}')) ||
     (trimmed.startsWith('[') && trimmed.endsWith(']'))
   ) {
     try {
       JSON.parse(trimmed);
-      return 'json';
+      return true;
     } catch {
-      // Not pure JSON
+      // Check structural JSON heuristic below
     }
+  }
+  // Partial or malformed JSON (e.g. missing closing brace, trailing commas, comments)
+  const hasJsonStart = trimmed.startsWith('{') || trimmed.startsWith('[');
+  const hasJsonKeyValue = /"[^"\n]+"\s*:/.test(trimmed);
+  const hasJsKeywords = /\b(?:const|let|var|function|import|export|class|interface|return)\b/.test(trimmed);
+  return hasJsonStart && hasJsonKeyValue && !hasJsKeywords;
+}
+
+export function detectLanguage(code: string): Exclude<FixerLanguage, 'auto'> {
+  const trimmed = code.trim();
+  if (!trimmed) return 'typescript';
+
+  if (looksLikeJson(trimmed)) {
+    return 'json';
   }
 
   if (/^\s*<!DOCTYPE html|<html[\s>]|<\/(?:div|span|section|body|head)>/im.test(trimmed)) {
@@ -207,7 +219,6 @@ export function stripCommentsByLanguage(
         continue;
       }
 
-      // Strip inline or full-line # comments while preserving strings
       let out = '';
       let quote: string | null = null;
       let stripped = false;
@@ -287,7 +298,6 @@ export function stripCommentsByLanguage(
     return { code: out, commentsRemoved };
   }
 
-  // C-style languages (+ optional # comments for PHP)
   if (C_STYLE_LANGUAGES.has(lang)) {
     let out = '';
     let i = 0;
@@ -318,7 +328,6 @@ export function stripCommentsByLanguage(
         continue;
       }
 
-      // Single-line // comment
       if (ch === '/' && next === '/') {
         commentsRemoved++;
         i += 2;
@@ -328,7 +337,6 @@ export function stripCommentsByLanguage(
         continue;
       }
 
-      // Block /* ... */ comment
       if (ch === '/' && next === '*') {
         commentsRemoved++;
         i += 2;
@@ -339,7 +347,6 @@ export function stripCommentsByLanguage(
         continue;
       }
 
-      // PHP also supports # single-line comments
       if (lang === 'php' && ch === '#') {
         commentsRemoved++;
         while (i < normalized.length && normalized[i] !== '\n') {
@@ -348,7 +355,6 @@ export function stripCommentsByLanguage(
         continue;
       }
 
-      // Basic JS/TS regex literal guard so slashes inside /foo/g aren't misread
       if (
         (lang === 'javascript' || lang === 'typescript') &&
         ch === '/' &&
@@ -389,7 +395,7 @@ export function stripCommentsByLanguage(
 
 /**
  * Removes unnecessary debug statements, redundant semicolons, unused simple imports,
- * trailing whitespace, and excessive blank lines.
+ * trailing whitespace, and excessive/block-edge blank lines.
  */
 export function removeUnnecessaryData(
   code: string,
@@ -424,7 +430,6 @@ export function removeUnnecessaryData(
     removedItems.push(`Removed ${emptyStmtRemoved} redundant empty statement(s)`);
   }
 
-  // Strip unused single-identifier imports in JS/TS/Python
   if (lang === 'typescript' || lang === 'javascript') {
     const fullText = lines.join('\n');
     let unusedImports = 0;
@@ -445,7 +450,7 @@ export function removeUnnecessaryData(
     }
   }
 
-  // Collapse duplicate semicolons & trailing whitespace
+  // Clean trailing spaces and duplicate semicolons
   let trailingCleaned = 0;
   const cleanedLines = lines.map((line) => {
     const next = line.replace(/[ \t]+$/, '').replace(/;{2,}$/, ';');
@@ -453,18 +458,37 @@ export function removeUnnecessaryData(
     return next;
   });
 
-  // Collapse 2+ consecutive blank lines into 1
+  // Remove blank lines inside JSON completely, and strip blank lines right after { or before }
   const collapsedLines: string[] = [];
   let consecutiveBlanks = 0;
-  let extraBlanksRemoved = 0;
+  let blanksRemoved = 0;
 
-  for (const line of cleanedLines) {
-    if (line.trim() === '') {
+  for (let i = 0; i < cleanedLines.length; i++) {
+    const line = cleanedLines[i];
+    const trimmed = line.trim();
+
+    if (trimmed === '') {
+      if (lang === 'json') {
+        blanksRemoved++;
+        continue;
+      }
+      const prevNonEmpty = [...collapsedLines].reverse().find((l) => l.trim() !== '')?.trim() ?? '';
+      let nextNonEmpty = '';
+      for (let j = i + 1; j < cleanedLines.length; j++) {
+        if (cleanedLines[j].trim() !== '') {
+          nextNonEmpty = cleanedLines[j].trim();
+          break;
+        }
+      }
+      if (prevNonEmpty.endsWith('{') || prevNonEmpty.endsWith('[') || nextNonEmpty.startsWith('}') || nextNonEmpty.startsWith(']')) {
+        blanksRemoved++;
+        continue;
+      }
       consecutiveBlanks++;
       if (consecutiveBlanks <= 1) {
         collapsedLines.push('');
       } else {
-        extraBlanksRemoved++;
+        blanksRemoved++;
       }
     } else {
       consecutiveBlanks = 0;
@@ -472,14 +496,13 @@ export function removeUnnecessaryData(
     }
   }
 
-  // Trim leading/trailing blank lines
   while (collapsedLines.length > 0 && collapsedLines[0] === '') collapsedLines.shift();
   while (collapsedLines.length > 0 && collapsedLines[collapsedLines.length - 1] === '') {
     collapsedLines.pop();
   }
 
-  if (extraBlanksRemoved > 0 || trailingCleaned > 0) {
-    removedItems.push('Normalized whitespace & removed redundant blank lines');
+  if (blanksRemoved > 0 || trailingCleaned > 0) {
+    removedItems.push(`Removed ${blanksRemoved} unnecessary blank line(s) & normalized whitespace`);
   }
 
   return {
@@ -523,8 +546,65 @@ function countBraceDelta(line: string): { leadingClose: number; netDelta: number
   return { leadingClose, netDelta };
 }
 
+function balanceUnclosedBraces(code: string): { code: string; addedBraces: number } {
+  const stack: string[] = [];
+  let quote: string | null = null;
+
+  for (let i = 0; i < code.length; i++) {
+    const ch = code[i];
+    if (quote) {
+      if (ch === '\\') {
+        i++;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') {
+      quote = ch;
+      continue;
+    }
+    if (ch === '{') stack.push('}');
+    else if (ch === '[') stack.push(']');
+    else if ((ch === '}' || ch === ']') && stack.length > 0 && stack[stack.length - 1] === ch) {
+      stack.pop();
+    }
+  }
+
+  if (stack.length === 0) return { code, addedBraces: 0 };
+  const closingLines = stack.reverse().join('\n');
+  return {
+    code: `${code.trimEnd()}\n${closingLines}`,
+    addedBraces: stack.length,
+  };
+}
+
 /**
- * Normalizes indentation, block spacing, and structural alignment for cleaner code.
+ * Expands compact single-line control-flow blocks like `if(a){return b;}` into
+ * readable multi-line statements without breaking object literals or template strings.
+ */
+function expandInlineControlBlocks(code: string): string {
+  return code
+    .split('\n')
+    .map((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return line;
+      // Don't split import statements or short inline object return/assignments
+      if (/^import\s/.test(trimmed) || /^export\s+type\s/.test(trimmed)) return line;
+      // Split `) { <stmt> }` when closing brace is on the same line as opening control block
+      if (/^(?:if|else\s+if|else|for|while|function\b|export\s+(?:async\s+)?function)\b.*\{.+;\s*\}$/.test(trimmed)) {
+        return trimmed
+          .replace(/\{\s*/, '{\n')
+          .replace(/;\s*(?=[^}])/g, ';\n')
+          .replace(/\s*\}\s*$/, '\n}');
+      }
+      return line;
+    })
+    .join('\n');
+}
+
+/**
+ * Normalizes indentation, repairs missing closing braces, and aligns structure cleanly.
  */
 export function formatCodeStructure(
   code: string,
@@ -535,12 +615,22 @@ export function formatCodeStructure(
   if (!trimmed) return { code: '', improvements };
 
   if (lang === 'json') {
+    // Strip trailing commas before } or ] and balance unclosed braces
+    let repaired = trimmed.replace(/,\s*([}\]])/g, '$1');
+    if (repaired !== trimmed) {
+      improvements.push('Removed invalid trailing commas from JSON');
+    }
+    const balanced = balanceUnclosedBraces(repaired);
+    if (balanced.addedBraces > 0) {
+      repaired = balanced.code;
+      improvements.push(`Auto-closed ${balanced.addedBraces} missing closing brace(s)`);
+    }
     try {
-      const parsed = JSON.parse(trimmed);
+      const parsed = JSON.parse(repaired);
       improvements.push('Formatted JSON with consistent 2-space indentation');
       return { code: JSON.stringify(parsed, null, 2), improvements };
     } catch {
-      // Fall through to brace indentation
+      // Fall through to brace indentation with repaired braces
     }
   }
 
@@ -609,7 +699,6 @@ export function formatCodeStructure(
         formatted.push('');
         continue;
       }
-      // Normalize leading tabs to 4 spaces
       const leading = line.match(/^[\t ]*/)?.[0] ?? '';
       const spaceCount = leading.replace(/\t/g, '    ').length;
       const snappedIndent = ' '.repeat(Math.round(spaceCount / 4) * 4);
@@ -624,25 +713,33 @@ export function formatCodeStructure(
     return { code: formatted.join('\n'), improvements };
   }
 
-  // Brace-based formatting (TS/JS/Java/C++/C#/Go/Rust/PHP/CSS)
+  // Brace-based formatting (TS/JS/Java/C++/C#/Go/Rust/PHP/CSS/JSON fallback)
+  let working = lang === 'javascript' || lang === 'typescript' ? expandInlineControlBlocks(trimmed) : trimmed;
+  const balanced = balanceUnclosedBraces(working);
+  if (balanced.addedBraces > 0) {
+    working = balanced.code;
+    improvements.push(`Auto-closed ${balanced.addedBraces} missing closing brace(s)`);
+  }
+
   const indentSize = lang === 'java' || lang === 'csharp' || lang === 'cpp' ? 4 : 2;
-  const rawLines = trimmed.split('\n');
+  const rawLines = working.split('\n');
   let depth = 0;
   const formatted: string[] = [];
 
   for (const rawLine of rawLines) {
     let line = rawLine.trim();
     if (!line) {
-      if (formatted.length > 0 && formatted[formatted.length - 1] !== '') {
+      if (lang !== 'json' && formatted.length > 0 && formatted[formatted.length - 1] !== '') {
         formatted.push('');
       }
       continue;
     }
 
-    // Normalize control-flow spacing safely outside strings
-    line = line
-      .replace(/\b(if|for|while|switch|catch)\(/g, '$1 (')
-      .replace(/\)\{/g, ') {');
+    if (lang !== 'json') {
+      line = line
+        .replace(/\b(if|for|while|switch|catch)\(/g, '$1 (')
+        .replace(/\)\{/g, ') {');
+    }
 
     const { leadingClose, netDelta } = countBraceDelta(line);
     const effectiveDepth = Math.max(0, depth - leadingClose);
@@ -650,7 +747,7 @@ export function formatCodeStructure(
     depth = Math.max(0, depth + netDelta);
   }
 
-  improvements.push(`Applied consistent ${indentSize}-space block indentation and control-flow spacing`);
+  improvements.push(`Applied consistent ${indentSize}-space block indentation and structural alignment`);
   return { code: formatted.join('\n'), improvements };
 }
 
