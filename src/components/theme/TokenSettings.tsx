@@ -93,11 +93,11 @@ export function TokenSettings() {
     const anyConfigured = hasToken || hasGeminiKey;
 
     return (
-        <div ref={containerRef} className="relative flex items-center">
+        <div ref={containerRef} className="relative flex items-center shrink-0">
             <button
                 onClick={() => setIsOpen(!isOpen)}
                 className={`
-                    relative px-4 h-9 flex items-center gap-2 rounded-xl transition-all duration-300 group shadow-[0_2px_10px_rgba(0,0,0,0.05)] dark:shadow-none cursor-pointer border text-xs font-semibold uppercase tracking-wider
+                    relative px-3.5 h-9 flex items-center gap-2 rounded-xl transition-all duration-300 group shadow-[0_2px_10px_rgba(0,0,0,0.05)] dark:shadow-none cursor-pointer border text-xs font-semibold uppercase tracking-wider whitespace-nowrap shrink-0
                     ${isOpen || anyConfigured
                         ? 'bg-gradient-to-r from-blue-500/10 to-indigo-500/10 border-blue-500/40 text-blue-600 dark:text-blue-400 shadow-[0_0_15px_rgba(59,130,246,0.12)]'
                         : 'bg-white dark:bg-white/[0.03] border-black/[0.1] dark:border-white/[0.1] text-zinc-500 dark:text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400 hover:border-blue-500/30'
