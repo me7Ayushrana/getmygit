@@ -20,7 +20,7 @@ import { GalaxyView } from './GalaxyView';
 import { IntelligenceView } from './IntelligenceView';
 import { TimelineView } from './TimelineView';
 import { NodeFindingsPanel } from './NodeFindingsPanel';
-import { LayoutGrid, Table as TableIcon, Search, FileCode, Github, X, BookOpen, BarChart2, Download, Code, Globe, Shield, Activity, Clock, Info, ShieldAlert, Sparkles, Loader2 } from 'lucide-react';
+import { LayoutGrid, Table as TableIcon, Search, FileCode, Github, X, BookOpen, BarChart2, Download, Code, Globe, Shield, Activity, Clock, Info, ShieldAlert, Sparkles, Loader2, Maximize2, Minimize2 } from 'lucide-react';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { toPng } from 'html-to-image';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -151,8 +151,53 @@ export default function VisualizerClient({ data }: { data: RepoAnalysis }) {
     const [isLoadingCode, setIsLoadingCode] = useState(false);
     
     const [showBadgeCopied, setShowBadgeCopied] = useState(false);
+    const [isFullscreen, setIsFullscreen] = useState(false);
 
     const graphRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const handleFullscreenChange = () => {
+            if (!document.fullscreenElement) {
+                setIsFullscreen(false);
+            }
+        };
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape' && isFullscreen) {
+                if (document.fullscreenElement) {
+                    document.exitFullscreen().catch(() => {});
+                }
+                setIsFullscreen(false);
+            }
+        };
+        document.addEventListener('fullscreenchange', handleFullscreenChange);
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('fullscreenchange', handleFullscreenChange);
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [isFullscreen]);
+
+    const toggleFullscreen = useCallback(async () => {
+        if (!isFullscreen) {
+            setIsFullscreen(true);
+            try {
+                if (graphRef.current?.requestFullscreen && !document.fullscreenElement) {
+                    await graphRef.current.requestFullscreen();
+                }
+            } catch {
+                // Full-viewport CSS fallback remains active
+            }
+        } else {
+            try {
+                if (document.fullscreenElement) {
+                    await document.exitFullscreen();
+                }
+            } catch {
+                // Ignore exit failure
+            }
+            setIsFullscreen(false);
+        }
+    }, [isFullscreen]);
 
     // React Flow State
     const [nodes, setNodes, onNodesChange] = useNodesState([]);
@@ -524,7 +569,14 @@ export default function VisualizerClient({ data }: { data: RepoAnalysis }) {
             {/* Main Content (Split View) */}
             <div className="flex-1 flex overflow-hidden gap-4">
                 {/* Visualizer Area */}
-                <div ref={graphRef} className={`flex-1 bg-[#fcfcfc] dark:bg-[#050505] rounded-xl overflow-hidden relative border border-black/[0.05] dark:border-[#27272a] shadow-inner transition-all duration-500`}>
+                <div
+                    ref={graphRef}
+                    className={
+                        isFullscreen
+                            ? 'fixed inset-0 z-[200] bg-[#fcfcfc] dark:bg-[#050505] overflow-hidden transition-all duration-300'
+                            : 'flex-1 bg-[#fcfcfc] dark:bg-[#050505] rounded-xl overflow-hidden relative border border-black/[0.05] dark:border-[#27272a] shadow-inner transition-all duration-500'
+                    }
+                >
                     {viewMode === 'graph' ? (
                         <div className="w-full h-full relative">
                             <div className="absolute top-6 left-6 z-10 pointer-events-none">
@@ -535,6 +587,16 @@ export default function VisualizerClient({ data }: { data: RepoAnalysis }) {
                                     Structural anatomy and file hierarchy
                                 </p>
                             </div>
+                            <button
+                                type="button"
+                                onClick={toggleFullscreen}
+                                aria-label={isFullscreen ? 'Exit Full Screen' : 'Open Graph in Full Screen'}
+                                title={isFullscreen ? 'Exit Full Screen (Esc)' : 'Open Graph in Full Screen'}
+                                className="absolute top-5 right-5 z-20 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/90 dark:bg-[#18181b]/90 backdrop-blur-md border border-black/[0.08] dark:border-[#27272a] text-gray-700 dark:text-zinc-200 hover:border-blue-500/40 hover:text-blue-600 dark:hover:text-blue-400 shadow-sm text-xs font-medium transition-all cursor-pointer"
+                            >
+                                {isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                                <span>{isFullscreen ? 'Exit Full Screen' : 'Full Screen'}</span>
+                            </button>
                             <ReactFlow
                                 nodes={nodes}
                                 edges={edges}
