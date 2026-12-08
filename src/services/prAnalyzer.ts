@@ -137,14 +137,21 @@ export class PrAnalyzerService {
         let totalDeletions = 0;
         const sensitiveFiles: string[] = [];
 
+        const ignoredToolingConfig = /(?:eslint|postcss|tailwind|prettier|vitest|jest|babel)\.config\.|tsconfig.*\.json$|\.env\.(?:example|sample|template)$/i;
         const sensitivePatterns = [
-            /auth/i, /config/i, /secret/i, /token/i, /cred/i, /\.env/i,
-            /database/i, /payment/i, /billing/i, /middleware/i, /security/i
+            /(?:^|\/)(?:auth|login|register|session|jwt|oauth|security|permission|rbac|middleware)(?:\/|\.|$)/i,
+            /(?:^|\/)(?:secret|token|cred|password|key)/i,
+            /(?:^|\/)\.env(?:\.(?:local|production|staging))?$/i,
+            /(?:^|\/)(?:database|db|prisma\/schema|payment|billing|stripe|webhook)/i
         ];
 
         files.forEach(file => {
             totalAdditions += file.additions;
             totalDeletions += file.deletions;
+
+            if (ignoredToolingConfig.test(file.filename)) {
+                return;
+            }
 
             for (const pattern of sensitivePatterns) {
                 if (pattern.test(file.filename)) {

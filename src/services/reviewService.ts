@@ -25,7 +25,7 @@ export class ReviewService {
     }
 
     static async submitReview(prId: string, reviewerId: string, status: PrStatus, comment?: string) {
-        const review = await prisma.review.create({
+        const review = await prisma.prReview.create({
             data: {
                 prId,
                 reviewerId,
@@ -56,7 +56,7 @@ export class ReviewService {
     }
 
     static async getPrReviews(prId: string) {
-        return prisma.review.findMany({
+        return prisma.prReview.findMany({
             where: { prId },
             include: {
                 reviewer: {

@@ -1,0 +1,41 @@
+diff --git a/src/services/orderService.ts b/src/services/orderService.ts
+index 1111111..2222222 100644
+--- a/src/services/orderService.ts
++++ b/src/services/orderService.ts
+@@ -1,18 +1,34 @@
+ import { db } from '@/lib/db';
+ 
++const STRIPE_SECRET = "__SYNTHETIC_STRIPE_TEST_KEY__";
++
++export async function findUserByEmail(email: string) {
++  // Seeded Bug 1: SQL Injection via string interpolation
++  const query = `SELECT id, email, role FROM users WHERE email = '${email}'`;
++  return db.rawQuery(query);
++}
++
++export async function getUserDisplayName(userId: string): Promise<string> {
++  const user = await db.user.findUnique({ where: { id: userId } });
++  // Seeded Bug 2: Missing null check on user and user.profile
++  return user.profile.displayName.trim().toUpperCase();
++}
++
++export async function loadOrdersWithItems(customerIds: string[]) {
++  const results = [];
++  // Seeded Bug 3: N+1 database query inside loop
++  for (const customerId of customerIds) {
++    const orders = await db.order.findMany({ where: { customerId } });
++    results.push({ customerId, orders });
++  }
++  return results;
++}
+diff --git a/src/config/payments.ts b/src/config/payments.ts
+new file mode 100644
+index 0000000..3333333
+--- /dev/null
++++ b/src/config/payments.ts
+@@ -0,0 +1,5 @@
++export const paymentConfig = {
++  // Seeded Bug 4: Hardcoded API secret
++  gatewayKey: "__SYNTHETIC_GOOGLE_TEST_KEY__",
++  currency: "USD",
++};
